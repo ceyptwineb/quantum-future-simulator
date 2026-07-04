@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>量子未来シミュレーター — あなたの2042年</title>
+<style>
+  :root {
+    --bg: #070a18;
+    --card: rgba(22, 28, 58, 0.72);
+    --line: rgba(120, 140, 220, 0.22);
+    --ink: #eef1ff;
+    --sub: #97a0c8;
+    --gold: #ffd54f;
+    --accent: #4fc3f7;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: "Segoe UI", "Hiragino Sans", "Meiryo", sans-serif;
+    background:
+      radial-gradient(1000px 500px at 80% -10%, rgba(123, 70, 211, 0.25), transparent),
+      radial-gradient(800px 400px at 10% 10%, rgba(33, 100, 200, 0.22), transparent),
+      var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+  }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 30px 16px 70px; }
+
+  /* ---------- hero + form ---------- */
+  .hero { text-align: center; margin-bottom: 22px; }
+  .hero .eyebrow { color: var(--accent); font-size: 0.8rem; letter-spacing: 3px; margin-bottom: 10px; }
+  .hero h1 { font-size: 1.65rem; line-height: 1.5; }
+  .hero h1 .grad {
+    background: linear-gradient(90deg, #4fc3f7, #ce93d8, #ffd54f);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .hero p { color: var(--sub); margin-top: 10px; font-size: 0.92rem; line-height: 1.8; }
+  .hero .note { font-size: 0.75rem; color: #6a7398; margin-top: 6px; }
+
+  .form-card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 22px;
+    backdrop-filter: blur(8px);
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 14px;
+  }
+  .form-card label { display: block; font-size: 0.8rem; color: var(--sub); }
+  .form-card input, .form-card select {
+    width: 100%;
+    margin-top: 6px;
+    background: #0d1230;
+    border: 1px solid var(--line);
+    color: var(--ink);
+    border-radius: 10px;
+    padding: 11px 12px;
+    font-size: 0.95rem;
+    font-family: inherit;
+    color-scheme: dark;
+  }
+  .go-btn {
+    grid-column: 1 / -1;
+    border: none;
+    border-radius: 12px;
+    padding: 15px;
+    font-size: 1.05rem;
+    font-weight: 700;
+    font-family: inherit;
+    color: #0b0e1a;
+    background: linear-gradient(90deg, #4fc3f7, #ce93d8, #ffd54f);
+    cursor: pointer;
+    transition: transform 0.12s, box-shadow 0.2s;
+  }
+  .go-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(120, 140, 255, 0.35); }
+
+  /* ---------- overlay animation ---------- */
+  #overlay {
+    position: fixed; inset: 0;
+    background: #05070f;
+    z-index: 50;
+    display: none;
+    opacity: 1;
+    transition: opacity 0.5s;
+  }
+  #overlay canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #overlayText {
+    position: absolute; left: 0; right: 0; bottom: 14%;
+    text-align: center;
+    font-size: 1.05rem;
+    color: #cdd6ff;
+    text-shadow: 0 0 18px rgba(80, 120, 255, 0.7);
+    padding: 0 20px;
+  }
+  #overlayText .count { color: var(--gold); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  /* ---------- result ---------- */
+  #result { display: none; margin-top: 28px; }
+  .reveal { opacity: 0; transform: translateY(16px); animation: pop 0.55s forwards; }
+  @keyframes pop { to { opacity: 1; transform: none; } }
+
+  .summary {
+    display: flex; justify-content: space-between; align-items: center; gap: 14px;
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 18px; padding: 20px 22px; backdrop-filter: blur(8px);
+    flex-wrap: wrap;
+  }
+  .summary .eyebrow { color: var(--accent); font-size: 0.75rem; letter-spacing: 2px; }
+  .summary h2 { font-size: 1.25rem; margin-top: 4px; line-height: 1.5; }
+  .summary .persona { color: var(--sub); font-size: 0.85rem; margin-top: 6px; }
+  .score-ring { text-align: center; min-width: 120px; }
+  .score-ring .num { font-size: 2.6rem; font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; }
+  .score-ring .lbl { font-size: 0.75rem; color: var(--sub); }
+
+  .grid2 { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 16px; margin-top: 16px; }
+  @media (max-width: 700px) { .grid2 { grid-template-columns: 1fr; } }
+
+  .panel {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 18px; padding: 20px; backdrop-filter: blur(8px);
+  }
+  .panel h3 { font-size: 0.95rem; margin-bottom: 14px; color: var(--accent); }
+  .panel h3 small { color: var(--sub); font-weight: 400; margin-left: 8px; }
+
+  .event { display: flex; gap: 14px; padding: 10px 0; border-bottom: 1px dashed rgba(120,140,220,0.15); }
+  .event:last-child { border-bottom: none; }
+  .event time { color: var(--gold); font-weight: 700; font-size: 0.88rem; min-width: 52px; font-variant-numeric: tabular-nums; }
+  .event strong { display: block; font-size: 0.92rem; line-height: 1.5; }
+  .event small { color: var(--sub); font-size: 0.8rem; line-height: 1.6; display: block; margin-top: 3px; }
+
+  .metric { margin-bottom: 16px; }
+  .metric .m-head { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 6px; }
+  .metric .m-head span { color: var(--sub); }
+  .metric .m-head strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .track { background: #0d1230; height: 10px; border-radius: 6px; overflow: hidden; }
+  .bar { height: 100%; width: 0%; border-radius: 6px; background: linear-gradient(90deg, #4fc3f7, #ce93d8); transition: width 1.1s cubic-bezier(.2,.8,.2,1); }
+
+  .highlight {
+    margin-top: 16px;
+    background: linear-gradient(135deg, rgba(255, 213, 79, 0.12), rgba(206, 147, 216, 0.10));
+    border: 1px solid rgba(255, 213, 79, 0.35);
+    border-radius: 18px; padding: 20px;
+  }
+  .highlight .hl-label { font-size: 0.78rem; color: var(--gold); letter-spacing: 2px; margin-bottom: 6px; }
+  .highlight .hl-main { font-size: 1.35rem; font-weight: 800; line-height: 1.5; }
+  .highlight .hl-main .big { color: var(--gold); font-size: 1.9rem; font-variant-numeric: tabular-nums; }
+  .highlight p { color: #c9cfec; font-size: 0.86rem; margin-top: 8px; line-height: 1.7; }
+
+  .actions { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+  .actions button {
+    flex: 1 1 180px;
+    background: #131a3a; border: 1px solid var(--line); color: var(--ink);
+    border-radius: 12px; padding: 13px; font-size: 0.92rem; font-family: inherit; cursor: pointer;
+    transition: border-color 0.2s;
+  }
+  .actions button:hover { border-color: var(--accent); }
+
+  footer { text-align: center; color: #59628a; font-size: 0.78rem; margin-top: 36px; line-height: 1.8; }
+  footer a { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="hero">
+    <div class="eyebrow">QUANTUM FUTURE SIMULATOR</div>
+    <h1>量子コンピューターが当たり前になった<br><span class="grad">2042年の、あなたの一日。</span></h1>
+    <p>プロフィールを入れて計算ボタンを押すと、何兆通りもの「ありえた一日」の中から<br>あなたにとってベストな一日が導き出されます。</p>
+    <div class="note">※占いではなく、入力値をもとにした未来社会の架空シミュレーションです</div>
+  </div>
+
+  <form class="form-card" id="profileForm">
+    <label>ニックネーム
+      <input type="text" id="nickname" placeholder="あなた" maxlength="12">
+    </label>
+    <label>生年月日
+      <input type="date" id="birthdate" value="1995-05-05" required>
+    </label>
+    <label>血液型
+      <select id="bloodType"><option>A</option><option>B</option><option>O</option><option>AB</option></select>
+    </label>
+    <label>住まい
+      <select id="home">
+        <option value="city">都会</option>
+        <option value="suburb">郊外</option>
+        <option value="rural">地方</option>
+      </select>
+    </label>
+    <label>いま一番ほしいもの
+      <select id="priority">
+        <option value="time">自分の時間</option>
+        <option value="health">健康</option>
+        <option value="money">お金の余裕</option>
+        <option value="planet">環境にいい暮らし</option>
+      </select>
+    </label>
+    <button type="submit" class="go-btn">⚛️ 2042年の一日を計算する</button>
+  </form>
+
+  <div id="result">
+    <div class="summary reveal" id="summaryCard">
+      <div>
+        <div class="eyebrow">YOUR DAY — 2042.07.05</div>
+        <h2 id="dayTitle"></h2>
+        <div class="persona" id="personaLabel"></div>
+      </div>
+      <div class="score-ring">
+        <div class="num" id="scoreNum">0%</div>
+        <div class="lbl">一日の最適化スコア</div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="panel reveal" style="animation-delay:.15s">
+        <h3>🗓️ あなたの一日 <small>都市OSが組んだスケジュール</small></h3>
+        <div id="timeline"></div>
+      </div>
+      <div>
+        <div class="panel reveal" style="animation-delay:.3s">
+          <h3>📊 いまの世界との差</h3>
+          <div id="metrics"></div>
+        </div>
+        <div class="highlight reveal" style="animation-delay:.45s">
+          <div class="hl-label">⚛️ 今日の量子ハイライト</div>
+          <div class="hl-main" id="hlMain"></div>
+          <p id="hlDetail"></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="actions reveal" style="animation-delay:.6s">
+      <button id="btnReroll">🎲 別のありえた一日を見る</button>
+      <button id="btnEdit">✏️ プロフィールを変える</button>
+    </div>
+  </div>
+
+  <footer>
+    量子コンピューターは「膨大な選択肢を同時に検討する」のが得意な、開発中の新しい計算機です。<br>
+    ここに出てくる未来は研究が目指す方向をもとにした想像図。仕組みが気になったら → <a href="lab.html">実験ラボ版</a>
+  </footer>
+</div>
+
+<div id="overlay">
+  <canvas id="qCanvas"></canvas>
+  <div id="overlayText"></div>
+</div>
+
+<script>
+"use strict";
+
+// ---------- seeded random ----------
+function hashStr(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// ---------- personas / content ----------
+const personas = {
+  A:  { label: "コツコツ安定型", job: "品質AIのお目付け役" },
+  B:  { label: "ひらめき探索型", job: "新サービスの実験リーダー" },
+  O:  { label: "どんと来い推進型", job: "街の物流と人の流れの指揮" },
+  AB: { label: "二刀流ハイブリッド型", job: "医療データと都市データの通訳" }
+};
+const priorityNames = { time: "自分の時間", health: "健康", money: "お金の余裕", planet: "環境にいい暮らし" };
+const homeCommute = { city: [46, 14], suburb: [58, 24], rural: [37, 16] };
+
+let rerollCount = 0;
+let lastProfile = null;
+
+function buildPlan(profile, nonce) {
+  const seed = hashStr(`${profile.birth}|${profile.blood}|${profile.home}|${profile.priority}|${nonce}`);
+  const r = mulberry32(seed);
+  const ri = (min, max) => Math.floor(r() * (max - min + 1)) + min;
+  const persona = personas[profile.blood];
+
+  const [cBase, cQBase] = homeCommute[profile.home];
+  const commuteBefore = cBase + ri(-6, 8);
+  const commuteAfter = Math.max(8, cQBase + ri(-4, 4) - (profile.priority === "time" ? 3 : 0));
+  const wakeMin = 6 * 60 + ri(10, 55);
+  const medHours = ri(4, 11);
+  const wasteBefore = ri(14, 22);
+  const wasteAfter = ri(2, 5);
+  const savedYen = ri(9, 21) * 100;
+  const savedCO2 = (ri(18, 42) / 10).toFixed(1);
+  const freedMin = commuteBefore - commuteAfter + ri(25, 55);
+  const score = Math.min(98, 80 + ri(0, 12) + (profile.priority === "health" ? 2 : 0));
+  const t = m => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+
+  const events = [
+    { time: t(wakeMin), title: "眠りが浅くなる直前に、照明がゆっくり点灯",
+      detail: "睡眠リズムと今日の予定を照らし合わせた、いちばん気持ちいい起床時刻。目覚ましの音はもう使いません。" },
+    { time: t(wakeMin + 70 + ri(0, 15)), title: `通勤 ${commuteBefore}分 → ${commuteAfter}分。渋滞は「起きる前」に解消済み`,
+      detail: "街じゅうの移動予定を量子計算がまとめて調整。あなたが混雑を避けるのではなく、混雑のほうが起きなくなりました。" },
+    { time: "10:30", title: `仕事は「${persona.job}」からスタート`,
+      detail: `${persona.label}のあなたの集中リズムに合わせて、AIが今日のタスクの順番を組み替え済み。会議は本当に必要な1本だけ。` },
+    { time: "12:20", title: "昼食は体調データと店の在庫から3択に厳選",
+      detail: "健康・値段・混雑・食品ロスを同時に考えた候補だけが届きます。悩む時間はゼロ、外れもゼロ。" },
+    { time: "15:40", title: `あなた専用の健康プランが${medHours}時間で更新`,
+      detail: "体質と薬の相性を分子レベルでシミュレーション。かつて何年もかかった調整が、午後のうちに終わります。" },
+    { time: "18:45", title: "帰宅5分後に、冷蔵庫と相談済みの食材が届く",
+      detail: `配達ルートは街全体で最適化され再配達は消滅。食品ロスは${wasteBefore}%→${wasteAfter}%に。` },
+    { time: "23:00", title: "家の電気は昼の太陽光でまかなって、おやすみ",
+      detail: "街の電力のやりくりも量子計算の仕事。ムダな発電が減って、電気代も空気もきれいになりました。" }
+  ];
+
+  const highlights = {
+    time:   { main: `今日、取り戻した自分の時間 <span class="big">${freedMin}分</span>`,
+              detail: "渋滞ゼロ・再配達ゼロ・「どれにしよう」の迷いゼロの合計。1年続くと丸9日ぶんの自由時間になります。" },
+    health: { main: `あなた専用の健康プラン、更新まで <span class="big">${medHours}時間</span>`,
+              detail: "薬と体質の相性計算は、かつて数週間〜数年の仕事でした。量子コンピューターが分子を直接シミュレーションできるようになった成果です。" },
+    money:  { main: `今日の「見えない節約」 <span class="big">${savedYen.toLocaleString()}円</span>`,
+              detail: "電力の最適化、食品ロスの削減、移動のムダ取りの合計。街全体の最適化のおこぼれが、毎日の家計に返ってきます。" },
+    planet: { main: `今日減らせたCO₂ <span class="big">${savedCO2}kg</span>`,
+              detail: "あなた1人の分だけでこの量。街全体では毎日数千トン。省エネ肥料や新型電池も、量子計算が生んだ主役たちです。" }
+  };
+
+  return {
+    persona, score, events,
+    highlight: highlights[profile.priority],
+    metrics: [
+      { name: "通勤・移動",  txt: `${commuteBefore}分 → ${commuteAfter}分`, pct: Math.round((1 - commuteAfter / commuteBefore) * 100) },
+      { name: "「どれにしよう」と迷う時間", txt: `47分 → ${ri(5, 12)}分`, pct: 82 },
+      { name: "食品ロス", txt: `${wasteBefore}% → ${wasteAfter}%`, pct: Math.round((1 - wasteAfter / wasteBefore) * 100) },
+      { name: "電気代", txt: `− ${ri(28, 44)}%`, pct: ri(55, 75) }
+    ]
+  };
+}
+
+// ---------- overlay animation ----------
+const overlay = document.getElementById("overlay");
+const qCanvas = document.getElementById("qCanvas");
+const overlayText = document.getElementById("overlayText");
+
+function runQuantumAnimation(durationMs) {
+  return new Promise(resolve => {
+    // rAF stops in hidden tabs — guarantee completion regardless
+    let finished = false;
+    const done = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(failSafe);
+      overlay.style.opacity = "0";
+      setTimeout(() => { overlay.style.display = "none"; resolve(); }, 520);
+    };
+    const failSafe = setTimeout(done, durationMs + 1200);
+
+    const ctx = qCanvas.getContext("2d");
+    const W = qCanvas.width = window.innerWidth;
+    const H = qCanvas.height = window.innerHeight;
+    overlay.style.display = "block";
+    overlay.style.opacity = "1";
+
+    const K = 70;                       // points per path
+    const P = 110;                      // number of candidate paths
+    const xs = Array.from({ length: K }, (_, k) => (k / (K - 1)) * W);
+    const rng = mulberry32(Date.now() & 0xffff);
+    const targetYs = xs.map((x, k) => H * 0.5 + Math.sin(k * 0.22 + 1.3) * H * 0.10 + Math.sin(k * 0.05) * H * 0.05);
+    const paths = Array.from({ length: P }, (_, p) => {
+      const amp = H * (0.06 + rng() * 0.34);
+      const phase = rng() * 6.28;
+      const freq = 0.1 + rng() * 0.4;
+      return { amp, offs: xs.map((_, k) => Math.sin(k * freq + phase) + (rng() - 0.5) * 1.2), hue: 200 + rng() * 90 };
+    });
+
+    const start = performance.now();
+    function frame(now) {
+      const t = Math.min(1, (now - start) / durationMs);
+      // convergence: 0 until 55%, then ease to 1 at 92%
+      const c = t < 0.55 ? 0 : Math.min(1, (t - 0.55) / 0.37);
+      const ce = c * c * (3 - 2 * c); // smoothstep
+
+      ctx.fillStyle = "rgba(5, 7, 15, 0.42)";
+      ctx.fillRect(0, 0, W, H);
+
+      for (let p = 0; p < P; p++) {
+        const path = paths[p];
+        const alpha = (1 - ce) * 0.16 + 0.02;
+        ctx.strokeStyle = `hsla(${path.hue}, 85%, 65%, ${alpha})`;
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        for (let k = 0; k < K; k++) {
+          const wob = Math.sin(now / 260 + k * 0.3 + p) * 6 * (1 - ce);
+          const y = targetYs[k] + path.offs[k] * path.amp * (1 - ce) + wob;
+          k === 0 ? ctx.moveTo(xs[k], y) : ctx.lineTo(xs[k], y);
+        }
+        ctx.stroke();
+      }
+      // golden chosen path
+      ctx.strokeStyle = `rgba(255, 213, 79, ${0.25 + ce * 0.75})`;
+      ctx.lineWidth = 2 + ce * 2.5;
+      ctx.shadowColor = "rgba(255, 213, 79, 0.9)";
+      ctx.shadowBlur = 6 + ce * 26;
+      ctx.beginPath();
+      for (let k = 0; k < K; k++) {
+        const y = targetYs[k] + Math.sin(now / 300 + k * 0.2) * 3;
+        k === 0 ? ctx.moveTo(xs[k], y) : ctx.lineTo(xs[k], y);
+      }
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // caption
+      if (t < 0.55) {
+        const n = Math.pow(2, 8 + 45 * (t / 0.55));
+        overlayText.innerHTML = `<span class="count">${BigInt(Math.floor(n)).toLocaleString("ja-JP")}</span> 通りの「ありえた一日」を同時に検討中…`;
+      } else if (t < 0.92) {
+        overlayText.textContent = "あなたにとってベストな一日に収束させています…";
+      } else {
+        overlayText.textContent = "✨ 見つかりました";
+      }
+
+      if (finished) return;
+      if (t < 1) {
+        requestAnimationFrame(frame);
+      } else {
+        done();
+      }
+    }
+    requestAnimationFrame(frame);
+  });
+}
+
+// ---------- render ----------
+function countUp(el, to, suffix, ms) {
+  const start = performance.now();
+  function step(now) {
+    const t = Math.min(1, (now - start) / ms);
+    el.textContent = Math.round(to * (1 - Math.pow(1 - t, 3))) + suffix;
+    if (t < 1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+  setTimeout(() => { el.textContent = to + suffix; }, ms + 200); // hidden-tab fallback
+}
+
+function renderPlan(plan, profile) {
+  const name = profile.nickname || "あなた";
+  document.getElementById("dayTitle").textContent = `${name}の一日、組み直しが完了しました。`;
+  document.getElementById("personaLabel").textContent =
+    `${profile.blood}型 / ${plan.persona.label} / 優先: ${priorityNames[profile.priority]}`;
+  countUp(document.getElementById("scoreNum"), plan.score, "%", 1200);
+
+  document.getElementById("timeline").innerHTML = plan.events.map(e => `
+    <div class="event"><time>${e.time}</time><div><strong>${e.title}</strong><small>${e.detail}</small></div></div>
+  `).join("");
+
+  const metricsEl = document.getElementById("metrics");
+  metricsEl.innerHTML = plan.metrics.map((m, i) => `
+    <div class="metric">
+      <div class="m-head"><span>${m.name}</span><strong>${m.txt}</strong></div>
+      <div class="track"><div class="bar" id="bar-${i}"></div></div>
+    </div>
+  `).join("");
+  setTimeout(() => {
+    plan.metrics.forEach((m, i) => { document.getElementById("bar-" + i).style.width = m.pct + "%"; });
+  }, 60);
+
+  document.getElementById("hlMain").innerHTML = plan.highlight.main;
+  document.getElementById("hlDetail").textContent = plan.highlight.detail;
+
+  const result = document.getElementById("result");
+  result.style.display = "block";
+  result.querySelectorAll(".reveal").forEach(el => {
+    el.style.animation = "none";
+    void el.offsetWidth;
+    el.style.animation = "";
+  });
+  result.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+// ---------- wire up ----------
+function readProfile() {
+  return {
+    nickname: document.getElementById("nickname").value.trim(),
+    birth: document.getElementById("birthdate").value || "1995-05-05",
+    blood: document.getElementById("bloodType").value,
+    home: document.getElementById("home").value,
+    priority: document.getElementById("priority").value
+  };
+}
+
+document.getElementById("profileForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  rerollCount = 0;
+  lastProfile = readProfile();
+  await runQuantumAnimation(3600);
+  renderPlan(buildPlan(lastProfile, 0), lastProfile);
+});
+
+document.getElementById("btnReroll").addEventListener("click", async () => {
+  if (!lastProfile) return;
+  rerollCount++;
+  await runQuantumAnimation(1500);
+  renderPlan(buildPlan(lastProfile, rerollCount), lastProfile);
+});
+
+document.getElementById("btnEdit").addEventListener("click", () => {
+  document.getElementById("profileForm").scrollIntoView({ behavior: "smooth" });
+  document.getElementById("nickname").focus();
+});
+</script>
+</body>
+</html>

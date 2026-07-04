@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>量子コンピューター体験ラボ</title>
+<style>
+  :root {
+    --bg: #0b0e1a;
+    --panel: #141a2e;
+    --panel2: #1c2440;
+    --accent: #4fc3f7;
+    --accent2: #ce93d8;
+    --good: #69f0ae;
+    --warn: #ffd54f;
+    --text: #e8eaf6;
+    --dim: #8a93b5;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: radial-gradient(ellipse at top, #131a33 0%, var(--bg) 60%);
+    color: var(--text);
+    font-family: "Segoe UI", "Hiragino Sans", "Meiryo", sans-serif;
+    min-height: 100vh;
+  }
+  header {
+    text-align: center;
+    padding: 28px 16px 12px;
+  }
+  header h1 {
+    font-size: 1.7rem;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  header p { color: var(--dim); margin-top: 6px; font-size: 0.95rem; }
+  nav {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 14px;
+    position: sticky;
+    top: 0;
+    background: rgba(11,14,26,0.92);
+    backdrop-filter: blur(6px);
+    z-index: 10;
+  }
+  nav button {
+    background: var(--panel);
+    color: var(--dim);
+    border: 1px solid #2a3358;
+    border-radius: 20px;
+    padding: 9px 18px;
+    font-size: 0.95rem;
+    cursor: pointer;
+    transition: all .2s;
+  }
+  nav button.active {
+    background: linear-gradient(90deg, #1565c0, #6a1b9a);
+    color: #fff;
+    border-color: transparent;
+  }
+  main { max-width: 860px; margin: 0 auto; padding: 10px 16px 60px; }
+  section { display: none; }
+  section.visible { display: block; animation: fadein .3s; }
+  @keyframes fadein { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; } }
+  .card {
+    background: var(--panel);
+    border: 1px solid #232c4e;
+    border-radius: 14px;
+    padding: 20px;
+    margin: 14px 0;
+  }
+  .card h2 { font-size: 1.2rem; margin-bottom: 8px; color: var(--accent); }
+  .card h3 { font-size: 1.02rem; margin: 12px 0 6px; color: var(--accent2); }
+  .card p { line-height: 1.75; color: #c3c9e3; font-size: 0.95rem; }
+  .controls { display: flex; gap: 10px; flex-wrap: wrap; margin: 14px 0; align-items: center; }
+  .btn {
+    background: linear-gradient(90deg, #1976d2, #7b1fa2);
+    border: none;
+    color: #fff;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    cursor: pointer;
+    transition: transform .1s, opacity .2s;
+  }
+  .btn:hover { transform: translateY(-1px); }
+  .btn:disabled { opacity: 0.4; cursor: default; transform: none; }
+  .btn.secondary { background: var(--panel2); border: 1px solid #34406e; }
+  .big-num {
+    font-size: 2.1rem;
+    font-weight: 700;
+    color: var(--good);
+    font-variant-numeric: tabular-nums;
+    word-break: break-all;
+  }
+  .stat-row { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 12px; }
+  .stat {
+    flex: 1 1 150px;
+    background: var(--panel2);
+    border-radius: 10px;
+    padding: 14px;
+    text-align: center;
+  }
+  .stat .label { color: var(--dim); font-size: 0.82rem; margin-bottom: 4px; }
+  .stat .value { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; }
+  input[type=range] { flex: 1 1 200px; accent-color: var(--accent); min-width: 150px; }
+  .bar-wrap { margin: 8px 0; }
+  .bar-label { display: flex; justify-content: space-between; font-size: 0.88rem; color: var(--dim); margin-bottom: 4px; }
+  .bar-bg { background: #0e1327; border-radius: 6px; height: 22px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 6px; transition: width .3s; }
+  .bar-fill.b0 { background: linear-gradient(90deg, #29b6f6, #4fc3f7); }
+  .bar-fill.b1 { background: linear-gradient(90deg, #ab47bc, #ce93d8); }
+  .grid-boxes {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
+    gap: 5px;
+    margin: 12px 0;
+  }
+  .box {
+    aspect-ratio: 1;
+    background: var(--panel2);
+    border: 1px solid #2b3560;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.95rem;
+    transition: all .15s;
+  }
+  .box.checked { background: #3a2530; border-color: #7a3b4e; opacity: 0.55; }
+  .box.found { background: #1b5e20; border-color: var(--good); box-shadow: 0 0 12px rgba(105,240,174,0.5); }
+  .race { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+  @media (max-width: 640px) { .race { grid-template-columns: 1fr; } }
+  .race .lane { background: var(--panel2); border-radius: 10px; padding: 14px; }
+  .lane h4 { font-size: 0.95rem; margin-bottom: 8px; }
+  .lane.classical h4 { color: var(--warn); }
+  .lane.quantum h4 { color: var(--accent); }
+  .counter { font-size: 1.8rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .done-tag { color: var(--good); font-weight: 700; margin-left: 8px; }
+  .compare-note {
+    background: #10203a;
+    border-left: 3px solid var(--accent);
+    padding: 10px 14px;
+    border-radius: 0 8px 8px 0;
+    margin-top: 10px;
+    font-size: 0.92rem;
+    color: #b8c4e8;
+    line-height: 1.7;
+  }
+  .app-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; margin-top: 14px; }
+  .app-card { background: var(--panel2); border-radius: 12px; padding: 16px; }
+  .app-card .emoji { font-size: 1.8rem; }
+  .app-card h4 { margin: 8px 0 6px; color: var(--accent); }
+  .app-card p { font-size: 0.88rem; color: #b0b8d8; line-height: 1.65; }
+  .caveat { border-left-color: var(--warn); }
+  footer { text-align: center; color: var(--dim); font-size: 0.8rem; padding: 20px; }
+  .measure-log { font-family: monospace; letter-spacing: 3px; font-size: 1.15rem; margin-top: 8px; min-height: 1.4em; word-break: break-all; color: var(--accent2); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⚛️ 量子コンピューター体験ラボ</h1>
+  <p>触って体感する、量子コンピューターの「凄さ」</p>
+</header>
+
+<nav>
+  <button data-tab="qubit" class="active">① 量子ビット</button>
+  <button data-tab="explosion">② 指数爆発</button>
+  <button data-tab="grover">③ 量子 vs 従来 レース</button>
+  <button data-tab="impact">④ 何がすごい？</button>
+</nav>
+
+<main>
+
+<!-- ===================== TAB 1: QUBIT ===================== -->
+<section id="tab-qubit" class="visible">
+  <div class="card">
+    <h2>量子ビット = 「0と1を同時に持てる」ビット</h2>
+    <p>
+      普通のコンピューターのビットは <b>0 か 1 のどちらか</b>。
+      量子ビット(キュービット)は測定するまで <b>0と1の「重ね合わせ」</b> でいられます。
+      下の矢印(量子状態)を動かして、「測定」ボタンで観測してみてください。
+      矢印の傾きで 0/1 の出る確率が変わります。
+    </p>
+    <canvas id="blochCanvas" width="300" height="300"></canvas>
+    <div class="controls">
+      <span style="color:var(--dim);font-size:0.9rem">状態を傾ける:</span>
+      <input type="range" id="thetaSlider" min="0" max="180" value="90">
+    </div>
+    <div class="controls">
+      <button class="btn" id="btnH">Hゲート(半々にする)</button>
+      <button class="btn" id="btnX">Xゲート(反転)</button>
+      <button class="btn" id="btnMeasure">📏 測定する</button>
+      <button class="btn secondary" id="btnMeasure100">100回連続測定</button>
+    </div>
+    <div class="bar-wrap">
+      <div class="bar-label"><span>|0⟩ が出る確率</span><span id="prob0Label">50%</span></div>
+      <div class="bar-bg"><div class="bar-fill b0" id="prob0Bar" style="width:50%"></div></div>
+    </div>
+    <div class="bar-wrap">
+      <div class="bar-label"><span>|1⟩ が出る確率</span><span id="prob1Label">50%</span></div>
+      <div class="bar-bg"><div class="bar-fill b1" id="prob1Bar" style="width:50%"></div></div>
+    </div>
+    <h3>測定結果</h3>
+    <div class="measure-log" id="measureLog">(まだ測定していません)</div>
+    <div class="stat-row">
+      <div class="stat"><div class="label">0 が出た回数</div><div class="value" id="count0">0</div></div>
+      <div class="stat"><div class="label">1 が出た回数</div><div class="value" id="count1">0</div></div>
+    </div>
+    <div class="compare-note">
+      💡 ポイント: 測定した瞬間、重ね合わせは壊れて 0 か 1 に確定します(<b>波束の収縮</b>)。
+      量子コンピューターは「答えを測定したとき、正解が高い確率で出るように」重ね合わせと干渉を操るマシンです。
+    </div>
+  </div>
+</section>
+
+<!-- ===================== TAB 2: EXPLOSION ===================== -->
+<section id="tab-explosion">
+  <div class="card">
+    <h2>量子ビットを増やすと…状態の数が爆発する</h2>
+    <p>
+      量子ビットが n 個あると、<b>2ⁿ 通りの状態を同時に重ね合わせ</b>られます。
+      スライダーを動かして、その爆発ぶりを見てください。
+    </p>
+    <div class="controls">
+      <span style="color:var(--dim)">量子ビット数:</span>
+      <input type="range" id="qubitSlider" min="1" max="60" value="10">
+      <span class="big-num" id="qubitCount" style="font-size:1.4rem">10</span>
+    </div>
+    <div class="stat" style="margin-top:10px">
+      <div class="label">同時に表現できる状態の数 (2ⁿ)</div>
+      <div class="big-num" id="stateCount">1,024</div>
+    </div>
+    <div class="compare-note" id="comparison">🍚 だいたい茶碗一杯のご飯粒くらい</div>
+    <canvas id="dotsCanvas" width="800" height="220" style="margin-top:14px"></canvas>
+    <div class="compare-note">
+      💡 ポイント: 従来のコンピューターで 2ⁿ 個の状態を扱うには、メモリも計算も 2ⁿ 倍必要。
+      量子ビット <b>300個</b>で、状態の数は<b>全宇宙の原子の数(約10⁸⁰)を超えます</b>。
+      同じことを従来方式でやるのは、宇宙をまるごとメモリにしても足りません。
+    </div>
+  </div>
+</section>
+
+<!-- ===================== TAB 3: GROVER RACE ===================== -->
+<section id="tab-grover">
+  <div class="card">
+    <h2>宝探しレース: 従来方式 vs 量子方式</h2>
+    <p>
+      N個の箱のどれか1つに宝💎が入っています。
+      従来方式は<b>1つずつ開けて確認</b>(平均 N/2 回)。
+      量子方式(グローバーのアルゴリズム)は重ね合わせで全部を一度に調べ、
+      正解の「確率の波」を増幅して <b>約√N 回</b>で見つけます。
+    </p>
+    <div class="controls">
+      <span style="color:var(--dim)">箱の数:</span>
+      <button class="btn secondary n-btn" data-n="16">16</button>
+      <button class="btn secondary n-btn" data-n="64">64</button>
+      <button class="btn secondary n-btn" data-n="256">256</button>
+      <button class="btn" id="btnRace">🏁 レース開始！</button>
+    </div>
+    <div class="race">
+      <div class="lane classical">
+        <h4>🐢 従来コンピューター(総当たり)</h4>
+        <div>調べた回数: <span class="counter" id="classicalCount">0</span><span class="done-tag" id="classicalDone"></span></div>
+        <div class="grid-boxes" id="classicalGrid"></div>
+      </div>
+      <div class="lane quantum">
+        <h4>⚡ 量子コンピューター(グローバー探索)</h4>
+        <div>反復回数: <span class="counter" id="quantumCount">0</span><span class="done-tag" id="quantumDone"></span></div>
+        <p style="font-size:0.82rem;color:var(--dim);margin:6px 0">正解の確率(振幅)が増幅されていく様子:</p>
+        <canvas id="groverCanvas" width="380" height="150"></canvas>
+      </div>
+    </div>
+    <div class="compare-note" id="raceResult">
+      箱の数を選んで「レース開始」を押してください。箱が増えるほど差が開きます。
+      箱が<b>100万個</b>なら、従来方式は平均50万回、量子方式は約1000回。<b>500倍</b>の差です。
+    </div>
+  </div>
+</section>
+
+<!-- ===================== TAB 4: IMPACT ===================== -->
+<section id="tab-impact">
+  <div class="card">
+    <h2>で、実際なにがすごいの?</h2>
+    <p>
+      量子コンピューターは「何でも速いスーパーPC」ではありません。
+      <b>特定の問題</b>で、従来機では宇宙の寿命でも終わらない計算を現実的な時間に短縮できる可能性があります。
+    </p>
+    <div class="app-cards">
+      <div class="app-card">
+        <div class="emoji">💊</div>
+        <h4>創薬・材料開発</h4>
+        <p>分子は量子の法則で動くため、従来機での正確なシミュレーションは分子が大きくなると指数関数的に困難に。量子コンピューターは「量子で量子を計算する」ので相性が抜群。新薬や高性能電池の開発を加速すると期待されています。</p>
+      </div>
+      <div class="app-card">
+        <div class="emoji">🔐</div>
+        <h4>暗号解読(ショアのアルゴリズム)</h4>
+        <p>ネットの安全を守るRSA-2048暗号は、従来機のスパコンで解読に<b>数百万年〜</b>。誤り訂正付きの大規模量子コンピューターなら理論上<b>数時間〜数日</b>。だから世界中で「耐量子暗号」への移行が進んでいます。</p>
+      </div>
+      <div class="app-card">
+        <div class="emoji">🚚</div>
+        <h4>最適化問題</h4>
+        <p>配送ルート、金融ポートフォリオ、工場のスケジューリング…組み合わせが爆発する問題の候補を、重ね合わせを使って効率よく探索できる可能性があります。</p>
+      </div>
+      <div class="app-card">
+        <div class="emoji">🤖</div>
+        <h4>機械学習</h4>
+        <p>巨大な行列計算やサンプリングを量子的に高速化する研究が進行中。まだ研究段階ですが、AIとの組み合わせは活発な分野です。</p>
+      </div>
+    </div>
+    <h3>正直な現在地(2026年時点)</h3>
+    <div class="compare-note caveat">
+      ⚠️ 今の量子コンピューターは「NISQ(ノイズあり中規模量子)」の時代。
+      量子ビットはノイズに弱く、すぐに重ね合わせが壊れます(デコヒーレンス)。
+      実用的な誤り訂正付きマシンにはまだ年月が必要です。
+      それでも Google の量子超越性実験(従来スパコンで数万年かかる計算を数分で)など、
+      マイルストーンは着実に達成されつつあります。
+    </div>
+    <div class="compare-note">
+      🎯 まとめ: 凄さの正体は「<b>重ね合わせ(①)</b> × <b>指数的な状態空間(②)</b> × <b>干渉で正解を増幅(③)</b>」。
+      この3つを味方につけると、特定の問題で従来機が絶対に追いつけない速さが出せる — それが量子コンピューターです。
+    </div>
+  </div>
+</section>
+
+</main>
+<footer>⚛️ Quantum Computing Experience Lab — 学習用デモ</footer>
+
+<script>
+"use strict";
+// ---------- Tab switching ----------
+document.querySelectorAll("nav button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("nav button").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    document.querySelectorAll("main section").forEach(s => s.classList.remove("visible"));
+    document.getElementById("tab-" + btn.dataset.tab).classList.add("visible");
+  });
+});
+
+// ---------- TAB 1: Qubit ----------
+let theta = 90; // degrees: 0 = |0>, 180 = |1>
+let counts = [0, 0];
+let log = [];
+const blochCanvas = document.getElementById("blochCanvas");
+const bctx = blochCanvas.getContext("2d");
+
+function prob1() { const t = theta * Math.PI / 180; return Math.sin(t / 2) ** 2; }
+
+function drawBloch() {
+  const w = blochCanvas.width, h = blochCanvas.height;
+  const cx = w / 2, cy = h / 2, r = 110;
+  bctx.clearRect(0, 0, w, h);
+  // circle
+  bctx.strokeStyle = "#34406e";
+  bctx.lineWidth = 2;
+  bctx.beginPath(); bctx.arc(cx, cy, r, 0, Math.PI * 2); bctx.stroke();
+  // axis labels
+  bctx.fillStyle = "#8a93b5";
+  bctx.font = "16px sans-serif";
+  bctx.textAlign = "center";
+  bctx.fillText("|0⟩", cx, cy - r - 12);
+  bctx.fillText("|1⟩", cx, cy + r + 22);
+  // dashed axis
+  bctx.strokeStyle = "#232c4e";
+  bctx.setLineDash([4, 4]);
+  bctx.beginPath(); bctx.moveTo(cx, cy - r); bctx.lineTo(cx, cy + r); bctx.stroke();
+  bctx.setLineDash([]);
+  // state arrow
+  const t = theta * Math.PI / 180;
+  const ax = cx + r * Math.sin(t), ay = cy - r * Math.cos(t);
+  const grad = bctx.createLinearGradient(cx, cy, ax, ay);
+  grad.addColorStop(0, "#4fc3f7");
+  grad.addColorStop(1, "#ce93d8");
+  bctx.strokeStyle = grad;
+  bctx.lineWidth = 4;
+  bctx.beginPath(); bctx.moveTo(cx, cy); bctx.lineTo(ax, ay); bctx.stroke();
+  bctx.fillStyle = "#ce93d8";
+  bctx.beginPath(); bctx.arc(ax, ay, 7, 0, Math.PI * 2); bctx.fill();
+}
+
+function updateQubitUI() {
+  const p1 = prob1(), p0 = 1 - p1;
+  document.getElementById("prob0Label").textContent = (p0 * 100).toFixed(1) + "%";
+  document.getElementById("prob1Label").textContent = (p1 * 100).toFixed(1) + "%";
+  document.getElementById("prob0Bar").style.width = (p0 * 100) + "%";
+  document.getElementById("prob1Bar").style.width = (p1 * 100) + "%";
+  document.getElementById("thetaSlider").value = theta;
+  drawBloch();
+}
+
+function doMeasure(n) {
+  for (let i = 0; i < n; i++) {
+    const r = Math.random() < prob1() ? 1 : 0;
+    counts[r]++;
+    log.push(r);
+  }
+  if (log.length > 120) log = log.slice(-120);
+  document.getElementById("measureLog").textContent = log.join("");
+  document.getElementById("count0").textContent = counts[0];
+  document.getElementById("count1").textContent = counts[1];
+}
+
+document.getElementById("thetaSlider").addEventListener("input", e => {
+  theta = +e.target.value; updateQubitUI();
+});
+document.getElementById("btnH").addEventListener("click", () => { theta = 90; updateQubitUI(); });
+document.getElementById("btnX").addEventListener("click", () => { theta = 180 - theta; updateQubitUI(); });
+document.getElementById("btnMeasure").addEventListener("click", () => doMeasure(1));
+document.getElementById("btnMeasure100").addEventListener("click", () => doMeasure(100));
+updateQubitUI();
+
+// ---------- TAB 2: Explosion ----------
+const comparisons = [
+  [1, "🪙 コイン1枚の裏表と同じ"],
+  [4, "✋ 片手で数えられる程度"],
+  [8, "🏫 学校の1クラスくらい (256)"],
+  [10, "🏘️ 小さな村の人口くらい (1,024)"],
+  [13, "🏟️ 満員のスタジアムくらい (8,192)"],
+  [17, "🏙️ 中規模都市の人口くらい (13万)"],
+  [20, "🌆 大都市の人口くらい (100万)"],
+  [27, "🇯🇵 日本の人口を超えた! (1.3億)"],
+  [33, "🌍 世界の人口を超えた! (86億)"],
+  [40, "⭐ 天の川銀河の星の数レベル (1兆)"],
+  [47, "🧠 人間の脳のシナプス数レベル (140兆)"],
+  [51, "🐜 地球上の全アリの数を超えた! (2000兆)"],
+  [55, "🌊 全世界の砂浜の砂粒に迫る勢い"],
+  [60, "💻 世界中の全コンピューターの合計メモリでも足りない領域へ…"]
+];
+
+const dotsCanvas = document.getElementById("dotsCanvas");
+const dctx = dotsCanvas.getContext("2d");
+
+function updateExplosion() {
+  const n = +document.getElementById("qubitSlider").value;
+  document.getElementById("qubitCount").textContent = n;
+  const states = Math.pow(2, n);
+  document.getElementById("stateCount").textContent =
+    n <= 50 ? BigInt(2) ** BigInt(n) === undefined ? "" : (BigInt(2) ** BigInt(n)).toLocaleString("ja-JP")
+            : "約 " + states.toExponential(2).replace("e+", " × 10^");
+  let comp = comparisons[0][1];
+  for (const [th, txt] of comparisons) { if (n >= th) comp = txt; }
+  document.getElementById("comparison").textContent = comp;
+
+  // dots visual
+  const w = dotsCanvas.width, h = dotsCanvas.height;
+  dctx.clearRect(0, 0, w, h);
+  const maxDots = 4096;
+  const shown = Math.min(states, maxDots);
+  const cols = Math.ceil(Math.sqrt(shown * w / h));
+  const rows = Math.ceil(shown / cols);
+  const cw = w / cols, ch = h / rows;
+  const rad = Math.max(0.6, Math.min(cw, ch) * 0.32);
+  for (let i = 0; i < shown; i++) {
+    const x = (i % cols) * cw + cw / 2;
+    const y = Math.floor(i / cols) * ch + ch / 2;
+    const hue = 190 + (i / shown) * 100;
+    dctx.fillStyle = `hsl(${hue}, 80%, 62%)`;
+    dctx.beginPath(); dctx.arc(x, y, rad, 0, Math.PI * 2); dctx.fill();
+  }
+  dctx.fillStyle = "rgba(232,234,246,0.9)";
+  dctx.font = "bold 15px sans-serif";
+  dctx.textAlign = "center";
+  if (states > maxDots) {
+    dctx.fillStyle = "rgba(11,14,26,0.55)";
+    dctx.fillRect(0, h / 2 - 20, w, 40);
+    dctx.fillStyle = "#ffd54f";
+    dctx.fillText(`点が多すぎて描けません！ (表示は ${maxDots.toLocaleString()} 個まで)`, w / 2, h / 2 + 5);
+  }
+}
+document.getElementById("qubitSlider").addEventListener("input", updateExplosion);
+updateExplosion();
+
+// ---------- TAB 3: Grover race ----------
+let N = 64;
+let racing = false;
+const groverCanvas = document.getElementById("groverCanvas");
+const gctx = groverCanvas.getContext("2d");
+
+document.querySelectorAll(".n-btn").forEach(b => {
+  b.addEventListener("click", () => {
+    if (racing) return;
+    N = +b.dataset.n;
+    document.querySelectorAll(".n-btn").forEach(x => x.classList.add("secondary"));
+    b.classList.remove("secondary");
+    buildGrid();
+    drawAmplitudes(new Array(Math.min(N, 64)).fill(1 / Math.sqrt(N)), -1);
+    document.getElementById("classicalCount").textContent = "0";
+    document.getElementById("quantumCount").textContent = "0";
+    document.getElementById("classicalDone").textContent = "";
+    document.getElementById("quantumDone").textContent = "";
+  });
+});
+
+function buildGrid() {
+  const grid = document.getElementById("classicalGrid");
+  grid.innerHTML = "";
+  const shown = Math.min(N, 64);
+  for (let i = 0; i < shown; i++) {
+    const d = document.createElement("div");
+    d.className = "box";
+    d.textContent = "📦";
+    grid.appendChild(d);
+  }
+  if (N > 64) {
+    const note = document.createElement("div");
+    note.style.cssText = "grid-column:1/-1;color:var(--dim);font-size:0.8rem;text-align:center";
+    note.textContent = `(表示は64個まで — 実際は ${N} 個)`;
+    grid.appendChild(note);
+  }
+}
+
+function drawAmplitudes(amps, target) {
+  const w = groverCanvas.width, h = groverCanvas.height;
+  gctx.clearRect(0, 0, w, h);
+  const barW = w / amps.length;
+  const maxAmp = 1;
+  amps.forEach((a, i) => {
+    const bh = Math.abs(a) / maxAmp * (h - 20);
+    gctx.fillStyle = i === target ? "#69f0ae" : "#4fc3f7";
+    gctx.fillRect(i * barW + 1, h - bh, Math.max(1, barW - 2), bh);
+  });
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+document.getElementById("btnRace").addEventListener("click", async () => {
+  if (racing) return;
+  racing = true;
+  const btn = document.getElementById("btnRace");
+  btn.disabled = true;
+  buildGrid();
+  document.getElementById("classicalDone").textContent = "";
+  document.getElementById("quantumDone").textContent = "";
+
+  const treasure = Math.floor(Math.random() * N);
+  const shown = Math.min(N, 64);
+  const displayTarget = treasure % shown;
+
+  // --- quantum side (Grover simulation) ---
+  const iterations = Math.max(1, Math.round(Math.PI / 4 * Math.sqrt(N)));
+  const dispN = shown;
+  let amps = new Array(dispN).fill(1 / Math.sqrt(dispN));
+  drawAmplitudes(amps, -1);
+
+  const quantumRun = (async () => {
+    for (let it = 1; it <= iterations; it++) {
+      await sleep(650);
+      // Grover iteration on the *real* N-dim state, projected to display bins
+      const angle = (2 * it + 1) * Math.asin(1 / Math.sqrt(N));
+      const pTarget = Math.sin(angle) ** 2;
+      const rest = Math.sqrt((1 - pTarget) / (dispN - 1));
+      amps = amps.map((_, i) => i === displayTarget ? Math.sqrt(pTarget) : rest);
+      drawAmplitudes(amps, displayTarget);
+      document.getElementById("quantumCount").textContent = it;
+    }
+    document.getElementById("quantumDone").textContent = "💎 発見！";
+  })();
+
+  // --- classical side ---
+  const order = [...Array(N).keys()];
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  const boxes = document.querySelectorAll("#classicalGrid .box");
+  const classicalRun = (async () => {
+    let steps = 0;
+    for (const idx of order) {
+      steps++;
+      await sleep(Math.max(30, 650 / Math.sqrt(N)));
+      const el = boxes[idx % shown];
+      if (idx === treasure) {
+        if (el) { el.classList.add("found"); el.textContent = "💎"; }
+        document.getElementById("classicalCount").textContent = steps;
+        document.getElementById("classicalDone").textContent = "💎 発見！";
+        return steps;
+      } else {
+        if (el) el.classList.add("checked");
+        document.getElementById("classicalCount").textContent = steps;
+      }
+    }
+  })();
+
+  const [cSteps] = await Promise.all([classicalRun, quantumRun]);
+  const ratio = (cSteps / iterations).toFixed(1);
+  document.getElementById("raceResult").innerHTML =
+    `🏁 結果: 従来方式 <b>${cSteps}回</b> vs 量子方式 <b>${iterations}回</b> — 今回は約<b>${ratio}倍</b>の差！ ` +
+    `箱の数 N が増えると差は √N のペースで開いていきます(N=100万なら約500倍)。`;
+  btn.disabled = false;
+  racing = false;
+});
+
+buildGrid();
+drawAmplitudes(new Array(64).fill(1 / 8), -1);
+</script>
+</body>
+</html>
