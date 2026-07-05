@@ -147,6 +147,18 @@
   .highlight .hl-main .big { color: var(--gold); font-size: 1.9rem; font-variant-numeric: tabular-nums; }
   .highlight p { color: #c9cfec; font-size: 0.86rem; margin-top: 8px; line-height: 1.7; }
 
+  .match-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+  .match-card { background: #0d1230; border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+  .mc-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
+  .mc-cat { font-size: 0.78rem; color: var(--sub); }
+  .mc-pct {
+    font-size: 0.78rem; color: var(--gold); font-weight: 700;
+    background: rgba(255, 213, 79, 0.1); border: 1px solid rgba(255, 213, 79, 0.3);
+    padding: 2px 9px; border-radius: 999px; font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .mc-name { font-size: 1.02rem; font-weight: 700; line-height: 1.5; }
+  .mc-why { font-size: 0.8rem; color: var(--sub); margin-top: 6px; line-height: 1.6; }
+
   .actions { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
   .actions button {
     flex: 1 1 180px;
@@ -229,7 +241,12 @@
       </div>
     </div>
 
-    <div class="actions reveal" style="animation-delay:.6s">
+    <div class="panel reveal" style="animation-delay:.55s; margin-top:16px">
+      <h3>💞 量子マッチング <small id="matchSub"></small></h3>
+      <div class="match-grid" id="matchGrid"></div>
+    </div>
+
+    <div class="actions reveal" style="animation-delay:.7s">
       <button id="btnReroll">🎲 別のありえた一日を見る</button>
       <button id="btnEdit">✏️ プロフィールを変える</button>
     </div>
@@ -273,6 +290,51 @@ const personas = {
 };
 const priorityNames = { time: "自分の時間", health: "健康", money: "お金の余裕", planet: "環境にいい暮らし" };
 const homeCommute = { city: [46, 14], suburb: [58, 24], rural: [37, 16] };
+
+// ---------- matching pools ----------
+const mealPool = [
+  { name: "発酵ランチ(味噌汁定食+玄米)", why: "腸内環境と午後の集中力の相関が高いタイプ。じわじわ効くエネルギー供給があなた向き" },
+  { name: "サーモンとアボカドのポキ丼", why: "オメガ3が夕方の疲れ対策に効く体質傾向。目の疲れにも◎" },
+  { name: "薬膳スープカレー", why: "午後に体温が下がりやすいリズムのあなたを、スパイスが内側から支える" },
+  { name: "高たんぱく蕎麦ランチ", why: "血糖値の波がゆるやかで、午後の眠気が来にくい組み合わせ" },
+  { name: "地場野菜たっぷりビビンバ", why: "地元の旬の栄養素とあなたの体調データの相性が抜群" }
+];
+const movePool = [
+  { name: "朝の早歩き20分", why: "起床後の体のスイッチが入る波に、ちょうど重なる運動タイミング" },
+  { name: "夜のゆるヨガ15分", why: "就寝前の心拍を落ち着かせる効果が特に出やすいタイプ" },
+  { name: "昼休みの階段インターバル", why: "短時間の負荷で午後の集中がぐっと伸びる即効反応型" },
+  { name: "週2回のプール", why: "関節に優しい負荷が、長く続けられるあなたのベストバランス" },
+  { name: "通勤の一駅ぶん自転車", why: "移動と運動を兼ねると習慣化率が跳ね上がるタイプ" }
+];
+const workPool = [
+  { name: "朝型ディープワーク(9〜11時)", why: "集中の波が午前に立ち上がるクロノタイプ。会議は午後に回すのが吉" },
+  { name: "午後ブースト型(15時にピーク)", why: "昼食後の回復が早い体質。難しい仕事は15時開始が好相性" },
+  { name: "25分ポモドーロ×8本", why: "小刻みな達成感でエンジンが回り続けるタイプ" },
+  { name: "90分ワンテーマ集中制", why: "切り替えコストが高い深掘り型。まとまった時間で本領発揮" }
+];
+const partnerMap = {
+  A:  { name: "O型の推進役", why: "コツコツ安定型のあなたに、勢いで道を切り開くO型が好相性。迷ったら背中を押してもらおう" },
+  B:  { name: "AB型の翻訳者", why: "ひらめき探索型のあなたの発想を、二刀流のAB型が周りに伝わる形にしてくれる" },
+  O:  { name: "A型の参謀", why: "どんと来い推進型のあなたの突破力を、A型の緻密さが後ろから支える黄金コンビ" },
+  AB: { name: "B型の起爆剤", why: "二刀流のあなたに、B型の自由な発想が新しい風を吹き込む組み合わせ" }
+};
+const spotPool = {
+  city: [
+    { name: "屋上ファームの収穫体験", why: "都会の空の下で土に触れる時間が、あなたのリセットに一番効く" },
+    { name: "美術館のナイトミュージアム", why: "人の少ない夜の静けさと知的刺激のバランスがあなた好み" },
+    { name: "川辺のモーニングラン+朝市", why: "朝の光を浴びる習慣が、一週間のリズムを整えるタイプ" }
+  ],
+  suburb: [
+    { name: "川沿いサイクリング+直売所", why: "移動そのものが楽しみになるコース設計があなた向き" },
+    { name: "里山ライトハイキング", why: "緑の中の20分が、集中力の回復量トップクラスのタイプ" },
+    { name: "日帰り温泉+読書半日", why: "「何もしない」を予定に入れると翌週のパフォーマンスが上がる型" }
+  ],
+  rural: [
+    { name: "星空観測スポットで夜更かし", why: "空の広い場所でこそ充電できるタイプ。新月の週末が狙い目" },
+    { name: "朝採れ野菜の直売所めぐり", why: "季節を感じるルーティンが生活満足度に直結する型" },
+    { name: "薪ストーブカフェで半日仕事", why: "環境をがらっと変えると発想が跳ねるタイプ" }
+  ]
+};
 
 let rerollCount = 0;
 let lastProfile = null;
@@ -324,8 +386,20 @@ function buildPlan(profile, nonce) {
               detail: "あなた1人の分だけでこの量。街全体では毎日数千トン。省エネ肥料や新型電池も、量子計算が生んだ主役たちです。" }
   };
 
+  const pick = arr => arr[Math.floor(r() * arr.length)];
+  const sleepMin = 22 * 60 + 30 + ri(0, 15) * 5;
+  const matches = [
+    { icon: "🍽️", cat: "今日の相性ごはん", ...pick(mealPool), pct: ri(88, 99) },
+    { icon: "🏃", cat: "相性のいい運動", ...pick(movePool), pct: ri(88, 99) },
+    { icon: "💼", cat: "相性のいい働き方", ...pick(workPool), pct: ri(88, 99) },
+    { icon: "👥", cat: "相性のいい相棒", ...partnerMap[profile.blood], pct: ri(90, 99) },
+    { icon: "📍", cat: "週末の相性スポット", ...pick(spotPool[profile.home]), pct: ri(88, 99) },
+    { icon: "🌙", cat: "ベスト就寝時刻", name: t(sleepMin),
+      why: "深部体温が下がり始める時刻から逆算した、あなたの入眠ゴールデンタイム", pct: ri(90, 99) }
+  ];
+
   return {
-    persona, score, events,
+    persona, score, events, matches,
     highlight: highlights[profile.priority],
     metrics: [
       { name: "通勤・移動",  txt: `${commuteBefore}分 → ${commuteAfter}分`, pct: Math.round((1 - commuteAfter / commuteBefore) * 100) },
@@ -465,6 +539,15 @@ function renderPlan(plan, profile) {
 
   document.getElementById("hlMain").innerHTML = plan.highlight.main;
   document.getElementById("hlDetail").textContent = plan.highlight.detail;
+
+  document.getElementById("matchSub").textContent =
+    `${profile.blood}型 × ${plan.persona.label} × ${priorityNames[profile.priority]}重視 のデータから算出`;
+  document.getElementById("matchGrid").innerHTML = plan.matches.map(m => `
+    <div class="match-card">
+      <div class="mc-top"><span class="mc-cat">${m.icon} ${m.cat}</span><span class="mc-pct">相性 ${m.pct}%</span></div>
+      <div class="mc-name">${m.name}</div>
+      <div class="mc-why">${m.why}</div>
+    </div>`).join("");
 
   const result = document.getElementById("result");
   result.style.display = "block";
